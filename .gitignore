@@ -224,3 +224,5 @@ __pycache__/
 .ipynb_checkpoints/
 venv/
 *.pyc
+artifacts/*.png
+*.pkl
