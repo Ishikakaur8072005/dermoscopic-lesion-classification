@@ -112,8 +112,13 @@ async def predict(file: UploadFile = File(...)):
         pred_class    = CLASS_NAMES[pred_idx]
         pred_fullname = CLASS_FULL_NAMES[pred_class]
 
-        # Get severity grade
-        tier, message, color = get_severity_grade(pred_class, confidence)
+        # Full probability vector, needed for the melanoma safety net
+        class_probs = {
+            CLASS_NAMES[i]: probs[0, i].item() for i in range(len(CLASS_NAMES))
+        }
+
+        # Get severity grade (class_probs enables the secondary melanoma check)
+        tier, message, color = get_severity_grade(pred_class, confidence, class_probs)
 
         # Generate Grad-CAM heatmap
         img_tensor_grad = img_tensor.clone().detach().requires_grad_()

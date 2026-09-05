@@ -15,7 +15,8 @@ import sys
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from config import (
     IMAGE_SIZE, BATCH_SIZE, NORMALIZE_MEAN, NORMALIZE_STD,
-    TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT, RANDOM_SEED, CLASS_NAMES
+    TRAIN_SPLIT, VAL_SPLIT, TEST_SPLIT, RANDOM_SEED, CLASS_NAMES,
+    OVERSAMPLE_MINORITY
 )
 
 
@@ -123,17 +124,32 @@ def get_dataloaders(metadata_path: str, image_dirs: list):
     val_dataset   = SkinLesionDataset(val_df,   image_paths, get_transforms(False))
     test_dataset  = SkinLesionDataset(test_df,  image_paths, get_transforms(False))
 
-    # Create dataloaders
-    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True,  num_workers=2)
-    val_loader   = DataLoader(val_dataset,   batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
-    test_loader  = DataLoader(test_dataset,  batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
-
-    # Compute class weights for imbalanced training
+    # Compute class weights for imbalanced training (used by the loss fn)
     class_weights = compute_class_weight(
         class_weight='balanced',
         classes=np.arange(len(CLASS_NAMES)),
         y=train_df['label']
     )
+
+    # Create dataloaders
+    if OVERSAMPLE_MINORITY:
+        # WeightedRandomSampler oversamples rare classes (mel, df, vasc, akiec)
+        # so the model sees more *augmented variety* of them per epoch —
+        # complements the loss-level class weighting, doesn't replace it.
+        sample_weights = train_df['label'].map(
+            lambda lbl: class_weights[lbl]
+        ).values
+        sampler = torch.utils.data.WeightedRandomSampler(
+            weights=sample_weights,
+            num_samples=len(sample_weights),
+            replacement=True
+        )
+        train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, sampler=sampler, num_workers=2)
+    else:
+        train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
+
+    val_loader   = DataLoader(val_dataset,   batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
+    test_loader  = DataLoader(test_dataset,  batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
 
     print(f"Train: {len(train_df)} | Val: {len(val_df)} | Test: {len(test_df)}")
     return train_loader, val_loader, test_loader, class_weights, test_dataset, le

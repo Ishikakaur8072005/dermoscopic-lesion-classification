@@ -21,7 +21,12 @@ BATCH_SIZE       = 32
 NUM_EPOCHS       = 15
 LEARNING_RATE_BACKBONE   = 1e-4       # lower LR for pretrained layers
 LEARNING_RATE_CLASSIFIER = 1e-3       # higher LR for new classifier head
-DROPOUT          = 0.3
+DROPOUT          = 0.4                 # was 0.3 — bumped as part of anti-overfitting pass
+WEIGHT_DECAY     = 1e-4               # L2 regularization — was missing before, main overfitting fix
+LABEL_SMOOTHING  = 0.1                # softens hard targets, reduces overconfidence
+GRAD_CLIP_NORM   = 1.0                # stabilizes the val-loss spikes seen during training
+EARLY_STOP_PATIENCE = 5               # stop if val loss doesn't improve for N epochs
+OVERSAMPLE_MINORITY = True            # use WeightedRandomSampler for mel/df/vasc/akiec
 
 # ── Dataset Settings ───────────────────────────────────────
 CLASS_NAMES = ['akiec', 'bcc', 'bkl', 'df', 'mel', 'nv', 'vasc']
@@ -46,6 +51,12 @@ HIGH_RISK_CLASSES     = ['mel']
 MODERATE_RISK_CLASSES = ['bcc', 'akiec']
 LOW_RISK_CLASSES      = ['nv', 'bkl', 'df', 'vasc']
 CONFIDENCE_THRESHOLD  = 0.5   # below this → auto High Risk
+
+# Secondary safety net: even when melanoma is NOT the top prediction,
+# if its probability is still meaningful, flag HIGH RISK anyway.
+# This catches "confidently wrong" cases the top-1 check alone misses
+# (e.g. model says "nv" at 90% but P(mel) was 0.35).
+MELANOMA_WATCH_THRESHOLD = 0.30
 
 # ── Normalization (ImageNet stats) ─────────────────────────
 NORMALIZE_MEAN = [0.485, 0.456, 0.406]

@@ -10,11 +10,12 @@ from config import (
     MODERATE_RISK_CLASSES,
     LOW_RISK_CLASSES,
     CONFIDENCE_THRESHOLD,
+    MELANOMA_WATCH_THRESHOLD,
     CLASS_FULL_NAMES
 )
 
 
-def get_severity_grade(pred_class: str, confidence: float):
+def get_severity_grade(pred_class: str, confidence: float, class_probs: dict = None):
     """
     Maps a predicted class and confidence score to a severity tier.
 
@@ -24,6 +25,18 @@ def get_severity_grade(pred_class: str, confidence: float):
     - Melanoma → HIGH RISK
     - BCC, Actinic Keratosis → MODERATE RISK
     - Everything else with high confidence → LOW RISK
+    - SAFETY NET: even when melanoma isn't the top-1 prediction, if the
+      model's melanoma probability is still meaningfully high, flag
+      HIGH RISK anyway. This catches "confidently wrong" cases where the
+      model is confident about the WRONG class but still saw meaningful
+      melanoma signal — something a top-1-only check would silently miss.
+
+    Args:
+        pred_class: the top-1 predicted class code (e.g. "nv")
+        confidence: top-1 confidence (0-1)
+        class_probs: optional dict {class_code: probability} for ALL classes,
+            required to enable the melanoma safety net. If omitted, behaves
+            exactly like the old top-1-only logic.
 
     Returns:
         tier (str): "HIGH RISK", "MODERATE RISK", or "LOW RISK"
@@ -33,6 +46,18 @@ def get_severity_grade(pred_class: str, confidence: float):
 
     full_name = CLASS_FULL_NAMES.get(pred_class, pred_class.upper())
     confidence_pct = f"{confidence * 100:.1f}%"
+
+    # Safety net — melanoma probability watch, independent of top-1 pick
+    if class_probs is not None and pred_class != 'mel':
+        mel_prob = class_probs.get('mel', 0.0)
+        if mel_prob >= MELANOMA_WATCH_THRESHOLD:
+            return (
+                "HIGH RISK",
+                f"Predicted {full_name} ({confidence_pct}), but melanoma probability "
+                f"was also notable ({mel_prob*100:.1f}%) — specialist review recommended "
+                f"to rule out melanoma.",
+                "#e74c3c"  # red
+            )
 
     # Safety rule — low confidence overrides everything
     if confidence < CONFIDENCE_THRESHOLD:

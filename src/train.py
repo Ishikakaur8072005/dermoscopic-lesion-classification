@@ -13,6 +13,10 @@ from config import (
     NUM_EPOCHS,
     LEARNING_RATE_BACKBONE,
     LEARNING_RATE_CLASSIFIER,
+    WEIGHT_DECAY,
+    LABEL_SMOOTHING,
+    GRAD_CLIP_NORM,
+    EARLY_STOP_PATIENCE,
     MODEL_PATH
 )
 from src.model import build_model
@@ -38,21 +42,26 @@ def train_model(
         train_losses, val_losses, train_accs, val_accs (lists)
     """
 
-    # Loss function with class weights
+    # Loss function with class weights + label smoothing
+    # (smoothing softens hard 0/1 targets so the model is penalized less
+    # harshly for being "confidently right", which reduces overfitting)
     criterion = nn.CrossEntropyLoss(
-        weight=torch.tensor(class_weights, dtype=torch.float32).to(device)
+        weight=torch.tensor(class_weights, dtype=torch.float32).to(device),
+        label_smoothing=LABEL_SMOOTHING
     )
 
     # Differential learning rates
     # Backbone (pretrained) gets lower LR — already well trained
     # Classifier head gets higher LR — brand new, needs to learn fast
+    # weight_decay (L2) added on both groups — this was previously 0,
+    # a major contributor to the train/val accuracy gap.
     classifier_params = list(model.get_classifier().parameters()) if hasattr(model, 'get_classifier') else []
     backbone_params   = [p for p in model.parameters() if not any(p is cp for cp in classifier_params)]
 
     optimizer = optim.Adam([
         {'params': backbone_params,   'lr': LEARNING_RATE_BACKBONE},
         {'params': classifier_params, 'lr': LEARNING_RATE_CLASSIFIER},
-    ])
+    ], weight_decay=WEIGHT_DECAY)
 
     # Reduce LR when validation loss stops improving
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
@@ -61,7 +70,9 @@ def train_model(
 
     train_losses, val_losses = [], []
     train_accs,   val_accs   = [], []
-    best_val_acc = 0.0
+    best_val_acc  = 0.0
+    best_val_loss = float('inf')
+    epochs_no_improve = 0
 
     for epoch in range(epochs):
         start = time.time()
@@ -79,6 +90,9 @@ def train_model(
             outputs = model(images)
             loss = criterion(outputs, labels)
             loss.backward()
+            # Gradient clipping — prevents the large val-loss spikes seen
+            # in early epochs of the original run (e.g. epoch 3: 4.62)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP_NORM)
             optimizer.step()
 
             train_loss += loss.item()
@@ -124,12 +138,24 @@ def train_model(
 
         scheduler.step(avg_val_loss)
 
+        # Early stopping — tracked on val LOSS (not accuracy), since loss
+        # is a smoother, earlier signal of overfitting starting to creep in
+        if avg_val_loss < best_val_loss - 1e-4:
+            best_val_loss = avg_val_loss
+            epochs_no_improve = 0
+        else:
+            epochs_no_improve += 1
+
         print(
             f"Epoch [{epoch+1:2d}/{epochs}] "
             f"Train Loss: {avg_train_loss:.4f} Acc: {avg_train_acc:.2f}% | "
             f"Val Loss: {avg_val_loss:.4f} Acc: {avg_val_acc:.2f}% "
             f"[{elapsed:.0f}s] {saved}"
         )
+
+        if epochs_no_improve >= EARLY_STOP_PATIENCE:
+            print(f"\nEarly stopping — val loss hasn't improved for {EARLY_STOP_PATIENCE} epochs.")
+            break
 
     print(f"\nBest validation accuracy: {best_val_acc:.2f}%")
     print(f"Model saved to: {MODEL_PATH}")
