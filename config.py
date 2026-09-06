@@ -50,7 +50,7 @@ RANDOM_SEED = 42
 HIGH_RISK_CLASSES     = ['mel']
 MODERATE_RISK_CLASSES = ['bcc', 'akiec']
 LOW_RISK_CLASSES      = ['nv', 'bkl', 'df', 'vasc']
-CONFIDENCE_THRESHOLD  = 0.5   # below this → auto High Risk
+CONFIDENCE_THRESHOLD = 0.35   # was 0.5 — lowered because label smoothing shifted normal confidence down
 
 # Secondary safety net: even when melanoma is NOT the top prediction,
 # if its probability is still meaningful, flag HIGH RISK anyway.
