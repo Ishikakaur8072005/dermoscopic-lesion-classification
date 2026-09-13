@@ -130,6 +130,14 @@ async def predict(file: UploadFile = File(...)):
         # Convert overlay to base64 for JSON response
         overlay_b64 = numpy_to_base64(overlay)
 
+        # Full breakdown across all 7 classes, as percentages, readable names as keys.
+        # This lets a doctor see "how close was the runner-up guess" instead of
+        # just the single winning prediction.
+        all_probabilities = {
+            CLASS_FULL_NAMES[code]: round(prob * 100, 2)
+            for code, prob in class_probs.items()
+        }
+
         return JSONResponse(content={
             "predicted_class"    : pred_class,
             "predicted_fullname" : pred_fullname,
@@ -138,6 +146,7 @@ async def predict(file: UploadFile = File(...)):
             "severity_message"   : message,
             "severity_color"     : color,
             "gradcam_overlay"    : overlay_b64,
+            "all_probabilities"  : all_probabilities,
         })
 
     except Exception as e:
