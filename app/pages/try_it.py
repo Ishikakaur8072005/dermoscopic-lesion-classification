@@ -121,6 +121,11 @@ if selected_image_bytes is not None:
 
                 st.divider()
 
+                st.subheader("Written Explanation")
+                st.markdown(result["clinical_explanation"])
+
+                st.divider()
+
                 st.subheader("Confidence Across All Disease Classes")
                 st.markdown(
                     "How confident the model was about **every** possible diagnosis, "

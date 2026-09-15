@@ -19,6 +19,7 @@ from config import CLASS_NAMES, CLASS_FULL_NAMES, MODEL_PATH, API_HOST, API_PORT
 from src.model   import load_trained_model, get_device
 from src.gradcam import GradCAM, get_gradcam_overlay, get_target_layer
 from src.severity import get_severity_grade
+from src.explain   import generate_clinical_explanation
 from src.dataset import get_transforms
 
 # ── App Setup ──────────────────────────────────────────────
@@ -138,15 +139,21 @@ async def predict(file: UploadFile = File(...)):
             for code, prob in class_probs.items()
         }
 
+        # Plain-language written explanation for a doctor to read quickly
+        clinical_explanation = generate_clinical_explanation(
+            pred_class, confidence, class_probs, tier
+        )
+
         return JSONResponse(content={
-            "predicted_class"    : pred_class,
-            "predicted_fullname" : pred_fullname,
-            "confidence"         : round(confidence * 100, 2),
-            "severity_tier"      : tier,
-            "severity_message"   : message,
-            "severity_color"     : color,
-            "gradcam_overlay"    : overlay_b64,
-            "all_probabilities"  : all_probabilities,
+            "predicted_class"       : pred_class,
+            "predicted_fullname"    : pred_fullname,
+            "confidence"            : round(confidence * 100, 2),
+            "severity_tier"         : tier,
+            "severity_message"      : message,
+            "severity_color"        : color,
+            "gradcam_overlay"       : overlay_b64,
+            "all_probabilities"     : all_probabilities,
+            "clinical_explanation"  : clinical_explanation,
         })
 
     except Exception as e:
