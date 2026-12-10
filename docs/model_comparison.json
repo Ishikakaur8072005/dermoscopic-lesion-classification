@@ -6,9 +6,17 @@
         "vasc_recall": 0.0
     },
     "EfficientNet_B3": {
+        "input_size": "224x224",
         "accuracy": 80.17,
         "macro_f1": 0.72,
         "melanoma_recall": 75.0,
         "vasc_recall": 95.0
+    },
+    "EfficientNet_B3_300x300": {
+        "input_size": "300x300",
+        "accuracy": 84.63,
+        "macro_f1": 0.71,
+        "melanoma_recall": 79.0,
+        "vasc_recall": 91.0
     }
 }

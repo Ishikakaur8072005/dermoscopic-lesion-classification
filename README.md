@@ -1,61 +1,87 @@
-# 🔬 DermoLens AI — Skin Lesion Classification
+# DermoLens AI — Skin Lesion Classification
 
-DermoLens AI is an AI-powered system designed to classify skin lesions into 7 disease categories using the **HAM10000 dataset**. It uses an **EfficientNet-B3** deep learning model, **Grad-CAM visual heatmaps** to explain predictions, and an **automated severity grading system** to guide patients and doctors.
+DermoLens AI is an explainable AI system designed to classify dermoscopic skin lesions into 7 disease categories using the **HAM10000 dataset**. It uses an **EfficientNet-B3** model (trained at **300x300** input resolution), **Grad-CAM visual heatmaps**, a plain-language clinical explanation generator, and an **automated severity grading safety net** to support screening workflows.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-- **7 Disease Classes**: Accurately detects common skin conditions including Melanoma, Basal Cell Carcinoma, Nevi, and more.
-- **Explainable AI (Grad-CAM)**: Shows a colored visual heatmap on the image so you can see exactly which area the model focused on.
+- **7 Disease Classes**: Classifies common pigmented skin lesions including Melanoma, Basal Cell Carcinoma, Actinic Keratosis, Melanocytic Nevi, Benign Keratosis, Dermatofibroma, and Vascular Lesions.
+- **Explainable AI (Grad-CAM)**: Generates a visual attention heatmap overlaid on the 300x300 input image alongside a plain-language clinical explanation and full 7-class probability breakdown.
 - **Automatic Severity Risk Tiers**:
-  - 🔴 **HIGH RISK** (e.g., Melanoma or low model confidence) → Immediate specialist referral recommended.
-  - 🟡 **MODERATE RISK** (e.g., Basal Cell Carcinoma, Actinic Keratosis) → Dermatologist consultation advised.
-  - 🟢 **LOW RISK** (e.g., Nevi, Benign Keratosis) → Routine monitoring.
-- **FastAPI REST Backend**: Serves predictions fast through a clean web API.
-- **Streamlit Web UI**: Easy-to-use website interface where users can drag and drop images and view results.
+  - **HIGH RISK** (Melanoma, low model confidence below `0.35`, or background melanoma probability `>= 0.30` even when not top-1) -> Immediate specialist referral recommended.
+  - **MODERATE RISK** (Basal Cell Carcinoma, Actinic Keratosis) -> Dermatologist consultation advised.
+  - **LOW RISK** (Melanocytic Nevi, Benign Keratosis, Dermatofibroma, Vascular Lesions with sufficient confidence) -> Routine monitoring.
+- **FastAPI REST Backend**: Serves predictions, Grad-CAM overlays, severity tiers, and explanations over HTTP.
+- **Multi-Page Streamlit Web UI**: Dark-themed interface with a Home overview, interactive Try It page (upload or bundled samples), How It Works, Performance, and About pages.
 
 ---
 
-## 🦠 Skin Diseases Covered
+## Skin Diseases Covered
 
 | Code | Disease Name | Risk Level |
 |---|---|---|
-| `mel` | Melanoma | 🔴 High Risk |
-| `bcc` | Basal Cell Carcinoma | 🟡 Moderate Risk |
-| `akiec` | Actinic Keratosis | 🟡 Moderate Risk |
-| `nv` | Melanocytic Nevi | 🟢 Low Risk |
-| `bkl` | Benign Keratosis | 🟢 Low Risk |
-| `df` | Dermatofibroma | 🟢 Low Risk |
-| `vasc` | Vascular Lesions | 🟢 Low Risk |
+| `mel` | Melanoma | High Risk |
+| `bcc` | Basal Cell Carcinoma | Moderate Risk |
+| `akiec` | Actinic Keratosis | Moderate Risk |
+| `nv` | Melanocytic Nevi | Low Risk |
+| `bkl` | Benign Keratosis | Low Risk |
+| `df` | Dermatofibroma | Low Risk |
+| `vasc` | Vascular Lesions | Low Risk |
 
 ---
 
-## 📁 Project Structure
+## Model Performance (HAM10000 Test Set, n=1,503)
+
+Evaluated on a stratified 70/15/15 split (`7,010` train / `1,502` val / `1,503` test) using **300x300** RGB inputs:
+
+- **Test Accuracy**: **84.63%** (up from 73.14% SVM baseline and 80.17% initial 224x224 EfficientNet-B3 run)
+- **Macro F1**: **0.71**
+- **Macro Recall**: **84%**
+- **Melanoma Recall (Raw Top-1)**: **79%** (melanoma F1: 0.69, support: 167)
+
+---
+
+## Project Structure
 
 ```text
 dermoscopic-lesion-classification/
+├── .streamlit/
+│   └── config.toml            # Streamlit dark theme configuration
 ├── app/
-│   ├── main.py          # FastAPI web server
-│   └── streamlit_app.py # Streamlit user interface
+│   ├── app.py                 # Multi-page Streamlit entrypoint
+│   ├── main.py                # FastAPI web server (/predict, /health, /classes)
+│   ├── styles.py              # Custom dark-theme CSS and badge helpers
+│   ├── assets/
+│   │   └── sample_images/     # Bundled sample dermoscopic images
+│   └── pages/
+│       ├── home.py            # Overview and disease table
+│       ├── try_it.py          # Interactive upload/sample inference UI
+│       ├── how_it_works.py    # Model, Grad-CAM, and safety-net explanation
+│       ├── performance.py     # Metrics and limitations
+│       └── about.py           # Tech stack, dataset, and repo link
+├── docs/                      # Training curves, confusion matrix, Grad-CAM, comparison JSON
+├── models/                    # Saved model weights (best_model.pth)
+├── notebooks/                 # Kaggle EDA, SVM baseline, and EfficientNet-B3 training notebooks
 ├── src/
-│   ├── __init__.py      # Package initialization & exports
-│   ├── model.py         # EfficientNet-B3 model definition
-│   ├── dataset.py       # PyTorch dataset & data loaders
-│   ├── gradcam.py       # Grad-CAM heatmap generator
-│   ├── severity.py      # Severity risk grading rules
-│   ├── train.py        # Model training script
-│   └── evaluate.py     # Evaluation metrics & charts
+│   ├── __init__.py            # Package initialization and exports
+│   ├── dataset.py             # PyTorch dataset, 300x300 transforms, and dataloaders
+│   ├── evaluate.py            # Evaluation metrics and charts
+│   ├── explain.py             # Plain-language clinical explanation generator
+│   ├── gradcam.py             # Grad-CAM heatmap generator
+│   ├── model.py               # EfficientNet-B3 model definition and loader
+│   ├── severity.py            # Severity risk grading rules and melanoma safety net
+│   └── train.py               # Model training loop with regularization & early stopping
 ├── tests/
-│   └── test_severity.py # Severity grading tests
-├── config.py            # Central configuration file
-├── requirements.txt     # Python packages list
-└── README.md            # Project guide
+│   └── test_severity.py       # Severity grading unit tests
+├── config.py                  # Central configuration file
+├── requirements.txt           # Python packages list
+└── README.md                  # Project guide
 ```
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Clone the Repository
 ```bash
@@ -79,7 +105,7 @@ pip install -r requirements.txt
 
 ---
 
-## 🧪 Running Tests & Verification
+## Running Tests & Verification
 
 To run unit tests and confirm severity grading rules work properly:
 ```bash
@@ -88,7 +114,7 @@ python -m pytest tests/test_severity.py -v
 
 ---
 
-## 🖥️ How to Run the Application
+## How to Run the Application
 
 ### Step 1: Start the FastAPI Backend Server
 In your terminal, run:
@@ -100,13 +126,21 @@ uvicorn app.main:app --reload --port 8000
 ### Step 2: Start the Streamlit Web UI
 Open a **new terminal tab** and run:
 ```bash
-streamlit run app/streamlit_app.py
+streamlit run app/app.py
 ```
 - Open `http://localhost:8501` in your browser.
-- Upload a skin image (JPG/PNG) to view the prediction, confidence, risk tier, and Grad-CAM heatmap.
+- Upload a skin image (JPG/PNG) or choose a bundled sample to view the prediction, confidence, 7-class probabilities, risk tier, clinical explanation, and Grad-CAM heatmap.
 
 ---
 
-## ⚠️ Medical Disclaimer
+## Known Limitations / Future Work
+
+- **Dataset size and class imbalance**: HAM10000 (10,015 images total) is relatively small and heavily imbalanced (`nv` has 6,705 images vs. 115 for `df` and 142 for `vasc`).
+- **Small rare-class test sets**: In the 1,503-image test split, Dermatofibroma (`df`) has only 17 images and Vascular Lesions (`vasc`) has 22, so per-class metrics for rare categories have high variance.
+- **Planned future work**: Combine HAM10000 with larger public dermoscopy datasets such as **ISIC 2019/2020** to improve generalization and rare-class evaluation, and re-run the full 300x300 test-set severity safety-net evaluation with the updated `0.35` confidence threshold and `P(mel) >= 0.30` watch rule.
+
+---
+
+## Medical Disclaimer
 
 This project is created for **research and educational purposes only**. It is not a medical device and should not replace professional clinical diagnosis by a qualified dermatologist.

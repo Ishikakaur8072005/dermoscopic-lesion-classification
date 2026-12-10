@@ -26,10 +26,10 @@ with st.sidebar:
     st.markdown("""
     This system classifies dermoscopic skin lesion images into **7 categories**.
 
-    **Model:** EfficientNet-B3
+    **Model:** EfficientNet-B3 (300x300)
     **Dataset:** HAM10000 (10,015 images)
     **Test Accuracy:** 84.63%
-    **Melanoma Recall:** 69%
+    **Melanoma Recall:** 79%
     """)
     st.divider()
     st.warning(

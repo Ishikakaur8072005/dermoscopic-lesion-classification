@@ -16,7 +16,7 @@ DOCS_DIR    = BASE_DIR / "docs"
 # ── Model Settings ─────────────────────────────────────────
 MODEL_NAME       = "efficientnet_b3"   # timm model name
 NUM_CLASSES      = 7
-IMAGE_SIZE       = 224                 # input image size (224x224)
+IMAGE_SIZE       = 300                 # input image size (300x300, matches EfficientNet-B3 training)
 BATCH_SIZE       = 32
 NUM_EPOCHS       = 15
 LEARNING_RATE_BACKBONE   = 1e-4       # lower LR for pretrained layers

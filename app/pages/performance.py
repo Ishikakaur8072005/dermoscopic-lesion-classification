@@ -15,10 +15,15 @@ st.divider()
 st.subheader("Headline numbers")
 col1, col2, col3 = st.columns(3)
 col1.metric("Test Accuracy", "84.63%")
-col2.metric("Melanoma Recall", "69%")
-col3.metric("Melanoma Safety-Net Catch Rate", "91.6%")
+col2.metric("Melanoma Recall (Raw Top-1)", "79%")
+col3.metric("Macro Recall", "84%")
 
-st.markdown('<p class="muted">Trained and evaluated on HAM10000 (10,015 dermoscopic images), 70/15/15 train/val/test split.</p>', unsafe_allow_html=True)
+st.markdown(
+    '<p class="muted">Evaluated on HAM10000 (10,015 dermoscopic images), 70/15/15 '
+    'train/val/test split (1,503 test images). The final 300x300 model reaches '
+    '0.71 macro F1 and 84% macro recall; melanoma F1 is 0.69.</p>',
+    unsafe_allow_html=True,
+)
 
 st.divider()
 
@@ -42,9 +47,9 @@ st.markdown("""
   these classes carry much more uncertainty than the overall accuracy
   suggests.
 - **HAM10000 is small and imbalanced** for a deep learning task — 6,705
-  training images of Melanocytic Nevi versus roughly 115 of `df`. Class
+  images of Melanocytic Nevi versus 115 of `df` in total. Class
   weighting helps, but doesn't fully close that gap.
-- **Melanoma recall (69%) is the number that matters most** for a screening
+- **Melanoma recall (79% raw top-1) is the number that matters most** for a screening
   tool, and it's the main reason the severity safety-net exists — to catch
   what the raw classifier misses.
 """)

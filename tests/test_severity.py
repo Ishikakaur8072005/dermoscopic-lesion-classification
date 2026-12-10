@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
+from config import CONFIDENCE_THRESHOLD, MELANOMA_WATCH_THRESHOLD
 from src.severity import get_severity_grade, get_severity_summary
 
 
@@ -20,7 +21,7 @@ def test_melanoma_high_confidence_is_high_risk():
 
 def test_melanoma_low_confidence_is_still_high_risk():
     """Melanoma below confidence threshold is still HIGH RISK."""
-    tier, message, color = get_severity_grade("mel", 0.30)
+    tier, message, color = get_severity_grade("mel", CONFIDENCE_THRESHOLD - 0.05)
     assert tier == "HIGH RISK"
 
 
@@ -30,7 +31,7 @@ def test_low_confidence_any_class_is_high_risk():
     This is the safety rule — uncertain model should never
     silently return a low risk result.
     """
-    tier, message, color = get_severity_grade("nv", 0.40)
+    tier, message, color = get_severity_grade("nv", CONFIDENCE_THRESHOLD - 0.05)
     assert tier == "HIGH RISK"
     assert "confidence" in message.lower()
 
@@ -73,13 +74,56 @@ def test_bkl_high_confidence_is_low_risk():
     assert tier == "LOW RISK"
 
 
-def test_exactly_at_confidence_threshold_is_high_risk():
-    """
-    Confidence exactly at threshold (0.5) should be HIGH RISK
-    because we use strict less than — 0.5 is not above threshold.
-    """
-    tier, message, color = get_severity_grade("nv", 0.49)
+def test_confidence_just_below_threshold_is_high_risk():
+    """Confidence just below CONFIDENCE_THRESHOLD must trigger HIGH RISK."""
+    tier, message, color = get_severity_grade("nv", CONFIDENCE_THRESHOLD - 0.01)
     assert tier == "HIGH RISK"
+    assert "confidence" in message.lower()
+
+
+def test_confidence_exactly_at_threshold_uses_class_tier():
+    """
+    get_severity_grade uses strict less-than (< CONFIDENCE_THRESHOLD),
+    so confidence equal to CONFIDENCE_THRESHOLD falls through to the class tier.
+    """
+    tier, message, color = get_severity_grade("nv", CONFIDENCE_THRESHOLD)
+    assert tier == "LOW RISK"
+
+
+def test_melanoma_watch_triggers_when_mel_prob_above_threshold():
+    """
+    Even if top-1 is 'nv', P(mel) >= MELANOMA_WATCH_THRESHOLD (e.g. 0.35 >= 0.30)
+    must trigger the HIGH RISK melanoma safety net.
+    """
+    mel_prob = MELANOMA_WATCH_THRESHOLD + 0.05  # 0.35 with default 0.30 threshold
+    class_probs = {
+        "akiec": 0.02, "bcc": 0.02, "bkl": 0.03,
+        "df": 0.01, "mel": mel_prob, "nv": 0.55, "vasc": 0.02,
+    }
+    tier, message, color = get_severity_grade("nv", 0.55, class_probs=class_probs)
+    assert tier == "HIGH RISK"
+    assert color == "#e74c3c"
+    assert "melanoma" in message.lower()
+
+
+def test_melanoma_watch_does_not_trigger_when_mel_prob_low():
+    """Low P(mel) (e.g. 0.05 < MELANOMA_WATCH_THRESHOLD) must not trigger HIGH RISK for 'nv'."""
+    low_mel_prob = min(0.05, MELANOMA_WATCH_THRESHOLD / 2)
+    class_probs = {
+        "akiec": 0.02, "bcc": 0.02, "bkl": 0.04,
+        "df": 0.01, "mel": low_mel_prob, "nv": 0.84, "vasc": 0.02,
+    }
+    tier, message, color = get_severity_grade("nv", 0.84, class_probs=class_probs)
+    assert tier == "LOW RISK"
+    assert color == "#2ecc71"
+
+
+def test_backward_compatible_without_class_probs():
+    """Calling get_severity_grade without class_probs still works."""
+    tier, message, color = get_severity_grade("nv", 0.90)
+    assert tier == "LOW RISK"
+    tier_mod, _, _ = get_severity_grade("bcc", 0.80)
+    assert tier_mod == "MODERATE RISK"
 
 
 # ── Tests for get_severity_summary ─────────────────────────
@@ -128,7 +172,11 @@ if __name__ == "__main__":
     test_vasc_high_confidence_is_low_risk()
     test_df_high_confidence_is_low_risk()
     test_bkl_high_confidence_is_low_risk()
-    test_exactly_at_confidence_threshold_is_high_risk()
+    test_confidence_just_below_threshold_is_high_risk()
+    test_confidence_exactly_at_threshold_uses_class_tier()
+    test_melanoma_watch_triggers_when_mel_prob_above_threshold()
+    test_melanoma_watch_does_not_trigger_when_mel_prob_low()
+    test_backward_compatible_without_class_probs()
     test_severity_summary_counts()
     test_severity_summary_percentages()
     test_severity_summary_all_high_risk()

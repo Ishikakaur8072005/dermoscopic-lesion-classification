@@ -41,8 +41,7 @@ st.divider()
 
 st.subheader("Project links")
 st.markdown("""
-- Source code: *add your GitHub repository link here*
-- Model card / write-up: *add link here if you publish one*
+- Source code: [GitHub Repository](https://github.com/Ishikakaur8072005/dermoscopic-lesion-classification)
 """)
 
 st.divider()
