@@ -37,8 +37,10 @@ Evaluated on a stratified 70/15/15 split (`7,010` train / `1,502` val / `1,503` 
 
 - **Test Accuracy**: **84.63%** (up from 73.14% SVM baseline and 80.17% initial 224x224 EfficientNet-B3 run)
 - **Macro F1**: **0.71**
-- **Macro Recall**: **84%**
-- **Melanoma Recall (Raw Top-1)**: **79%** (melanoma F1: 0.69, support: 167)
+- **Macro Recall**: **0.84** (84%)
+- **Melanoma Recall (Raw Top-1)**: **79%** (132 of 167 true melanomas; melanoma F1: 0.69)
+- **Melanoma Safety-Net Catch Rate**: **94.6%** (158 of 167 true melanomas flagged **HIGH RISK**, using `CONFIDENCE_THRESHOLD = 0.35` and `MELANOMA_WATCH_THRESHOLD = 0.30`)
+- **Severity Tier Distribution (Test Set, n=1,503)**: **HIGH RISK** 804 (53.5%), **MODERATE RISK** 129 (8.6%), **LOW RISK** 570 (37.9%)
 
 ---
 
@@ -137,7 +139,8 @@ streamlit run app/app.py
 
 - **Dataset size and class imbalance**: HAM10000 (10,015 images total) is relatively small and heavily imbalanced (`nv` has 6,705 images vs. 115 for `df` and 142 for `vasc`).
 - **Small rare-class test sets**: In the 1,503-image test split, Dermatofibroma (`df`) has only 17 images and Vascular Lesions (`vasc`) has 22, so per-class metrics for rare categories have high variance.
-- **Planned future work**: Combine HAM10000 with larger public dermoscopy datasets such as **ISIC 2019/2020** to improve generalization and rare-class evaluation, and re-run the full 300x300 test-set severity safety-net evaluation with the updated `0.35` confidence threshold and `P(mel) >= 0.30` watch rule.
+- **Safety-net over-flagging trade-off**: The safety net deliberately over-flags — 53.5% of all test images (804 of 1,503) are flagged HIGH RISK, including many non-melanoma lesions, which is an intentional trade-off because missing a melanoma is far more costly than sending a harmless lesion to a specialist.
+- **Planned future work**: Combine HAM10000 with larger public dermoscopy datasets such as **ISIC 2019/2020** to improve generalization and rare-class evaluation.
 
 ---
 

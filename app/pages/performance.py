@@ -16,12 +16,14 @@ st.subheader("Headline numbers")
 col1, col2, col3 = st.columns(3)
 col1.metric("Test Accuracy", "84.63%")
 col2.metric("Melanoma Recall (Raw Top-1)", "79%")
-col3.metric("Macro Recall", "84%")
+col3.metric("Melanoma Safety-Net Catch Rate", "94.6%")
 
 st.markdown(
-    '<p class="muted">Evaluated on HAM10000 (10,015 dermoscopic images), 70/15/15 '
-    'train/val/test split (1,503 test images). The final 300x300 model reaches '
-    '0.71 macro F1 and 84% macro recall; melanoma F1 is 0.69.</p>',
+    '<p class="muted">Evaluated on HAM10000 (10,015 images), 70/15/15 split, '
+    '1,503 test images. The final 300x300 model reaches 0.71 macro F1 and '
+    '0.84 macro recall; the safety-net catch rate means 158 of 167 true '
+    'melanomas were flagged HIGH RISK, using a confidence threshold of 0.35 '
+    'and a melanoma-probability watch threshold of 0.30.</p>',
     unsafe_allow_html=True,
 )
 
@@ -52,6 +54,10 @@ st.markdown("""
 - **Melanoma recall (79% raw top-1) is the number that matters most** for a screening
   tool, and it's the main reason the severity safety-net exists — to catch
   what the raw classifier misses.
+- **The safety net deliberately over-flags.** 53.5% of all test images
+  (804 of 1,503) are flagged HIGH RISK, including many non-melanoma lesions,
+  which is an intentional trade-off because missing a melanoma is far more
+  costly than sending a harmless lesion to a specialist.
 """)
 
 st.divider()

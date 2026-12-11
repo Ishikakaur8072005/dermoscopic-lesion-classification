@@ -17,6 +17,8 @@
         "accuracy": 84.63,
         "macro_f1": 0.71,
         "melanoma_recall": 79.0,
-        "vasc_recall": 91.0
+        "vasc_recall": 91.0,
+        "melanoma_safety_net_catch_rate": 94.6,
+        "high_risk_flag_rate": 53.5
     }
 }
