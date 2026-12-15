@@ -1,25 +1,27 @@
-# DermoLens AI — Skin Lesion Classification
+# DermoLens AI — Skin Lesion Screening Aid
 
-DermoLens AI is an explainable AI system designed to classify dermoscopic skin lesions into 7 disease categories using the **HAM10000 dataset**. It uses an **EfficientNet-B3** model (trained at **300x300** input resolution), **Grad-CAM visual heatmaps**, a plain-language clinical explanation generator, and an **automated severity grading safety net** to support screening workflows.
+DermoLens AI is an explainable AI screening aid for dermoscopic (close-up) skin lesion photos. It scores 7 skin conditions, shows a heatmap of where the model looked, writes a plain-language summary, and assigns a clear risk level.
 
----
-
-## Key Features
-
-- **7 Disease Classes**: Classifies common pigmented skin lesions including Melanoma, Basal Cell Carcinoma, Actinic Keratosis, Melanocytic Nevi, Benign Keratosis, Dermatofibroma, and Vascular Lesions.
-- **Explainable AI (Grad-CAM)**: Generates a visual attention heatmap overlaid on the 300x300 input image alongside a plain-language clinical explanation and full 7-class probability breakdown.
-- **Automatic Severity Risk Tiers**:
-  - **HIGH RISK** (Melanoma, low model confidence below `0.35`, or background melanoma probability `>= 0.30` even when not top-1) -> Immediate specialist referral recommended.
-  - **MODERATE RISK** (Basal Cell Carcinoma, Actinic Keratosis) -> Dermatologist consultation advised.
-  - **LOW RISK** (Melanocytic Nevi, Benign Keratosis, Dermatofibroma, Vascular Lesions with sufficient confidence) -> Routine monitoring.
-- **FastAPI REST Backend**: Serves predictions, Grad-CAM overlays, severity tiers, and explanations over HTTP.
-- **Multi-Page Streamlit Web UI**: Light-themed SaaS interface with a Home overview and lesion marquee, interactive Try It page (samples or upload), How It Works, Performance, and About pages.
+> **Important:** DermoLens AI is built for learning and research only. It is **not** a medical device and does **not** diagnose skin conditions. Always consult a qualified dermatologist for medical advice.
 
 ---
 
-## Skin Diseases Covered
+## What It Does
 
-| Code | Disease Name | Risk Level |
+1. **Scores 7 skin lesion types** using an **EfficientNet-B3** model trained on `300x300` RGB images.
+2. **Shows visual proof** with a **Grad-CAM** attention heatmap (red = high model attention, blue = low model attention) side by side with the original photo.
+3. **Writes a plain-language summary** explaining the top prediction, how close the runner-up guesses were, and why the risk level was chosen.
+4. **Runs a safety-net risk check** so low-confidence or possible melanoma cases are flagged **HIGH RISK** instead of slipping through:
+   - **HIGH RISK**: Predicted Melanoma (`mel`), OR top confidence below `0.35` (`35%`), OR background melanoma probability `>= 0.30` (`30%`) even when another condition ranked first.
+   - **MODERATE RISK**: Basal Cell Carcinoma (`bcc`) or Actinic Keratosis (`akiec`) with sufficient confidence.
+   - **LOW RISK**: Melanocytic Nevi (`nv`), Benign Keratosis (`bkl`), Dermatofibroma (`df`), or Vascular Lesions (`vasc`) with sufficient confidence.
+5. **Provides a fast web app and API**: A **FastAPI** backend serves predictions over HTTP to a clean, light-themed **Streamlit** web interface (`Home`, `Try It`, `How It Works`, `Performance`, and `About`).
+
+---
+
+## The 7 Skin Conditions Covered
+
+| Code | Condition | Typical Risk Level |
 |---|---|---|
 | `mel` | Melanoma | High Risk |
 | `bcc` | Basal Cell Carcinoma | Moderate Risk |
@@ -31,16 +33,49 @@ DermoLens AI is an explainable AI system designed to classify dermoscopic skin l
 
 ---
 
-## Model Performance (HAM10000 Test Set, n=1,503)
+## Dataset & Training Setup
 
-Evaluated on a stratified 70/15/15 split (`7,010` train / `1,502` val / `1,503` test) using **300x300** RGB inputs:
+- **Dataset**: **HAM10000** (`10,015` dermoscopic images total).
+- **Split**: Stratified `70% / 15% / 15%` split (`7,010` train / `1,502` validation / `1,503` test images).
+- **Model**: `efficientnet_b3` (via `timm` and PyTorch) trained at `300x300` resolution.
+- **Overfitting & imbalance controls**: Class-weighted cross-entropy loss, minority-class oversampling (`WeightedRandomSampler`), dropout (`0.4`), weight decay (`1e-4`), label smoothing (`0.1`), gradient clipping (`1.0`), and early stopping (`patience = 5`).
 
-- **Test Accuracy**: **84.63%** (up from 73.14% SVM baseline and 80.17% initial 224x224 EfficientNet-B3 run)
+---
+
+## Verified Results (1,503-Image Test Set)
+
+All final numbers below are measured on the `1,503` held-out test images using `CONFIDENCE_THRESHOLD = 0.35` and `MELANOMA_WATCH_THRESHOLD = 0.30`:
+
+- **Test Accuracy**: **84.63%**
 - **Macro F1**: **0.71**
 - **Macro Recall**: **0.84** (84%)
-- **Melanoma Recall (Raw Top-1)**: **79%** (132 of 167 true melanomas; melanoma F1: 0.69)
-- **Melanoma Safety-Net Catch Rate**: **94.6%** (158 of 167 true melanomas flagged **HIGH RISK**, using `CONFIDENCE_THRESHOLD = 0.35` and `MELANOMA_WATCH_THRESHOLD = 0.30`)
-- **Severity Tier Distribution (Test Set, n=1,503)**: **HIGH RISK** 804 (53.5%), **MODERATE RISK** 129 (8.6%), **LOW RISK** 570 (37.9%)
+- **Raw Top-1 Melanoma Recall**: **79%** (`132 of 167` true melanomas; melanoma F1: `0.69`)
+- **Melanoma Safety-Net Catch Rate**: **94.6%** (`158 of 167` true melanomas flagged **HIGH RISK**)
+
+### Test-Set Risk Tier Breakdown (n = 1,503)
+
+| Risk Tier | Test Images Flagged | Share of Test Set |
+|---|---|---|
+| **HIGH RISK** | `804` | **53.5%** |
+| **MODERATE RISK** | `129` | **8.6%** |
+| **LOW RISK** | `570` | **37.9%** |
+
+### Model Progression Comparison
+
+| Model | Input Size | Test Accuracy | Macro F1 | Raw Melanoma Recall | Vascular Recall | Safety-Net Catch Rate |
+|---|---|---|---|---|---|---|
+| SVM Baseline | — | 73.14% | 0.35 | 25.1% | 0.0% | — |
+| EfficientNet-B3 (Initial) | 224x224 | 80.17% | 0.72 | 75.0% | 95.0% | — |
+| **EfficientNet-B3 (Final)** | **300x300** | **84.63%** | **0.71** | **79.0%** | **91.0%** | **94.6%** |
+
+Evaluation charts and metrics are stored in `docs/`:
+- `docs/training_curves.png`
+- `docs/efficientnet_confusion_matrix.png`
+- `docs/gradcam_results.png`
+- `docs/severity_grading_analysis.png`
+- `docs/class_distribution.png`
+- `docs/sample_images_per_class.png`
+- `docs/model_comparison.json`
 
 ---
 
@@ -49,43 +84,47 @@ Evaluated on a stratified 70/15/15 split (`7,010` train / `1,502` val / `1,503` 
 ```text
 dermoscopic-lesion-classification/
 ├── .streamlit/
-│   └── config.toml            # Streamlit light theme configuration
+│   └── config.toml                    # Light theme settings for Streamlit
 ├── app/
-│   ├── app.py                 # Multi-page Streamlit entrypoint
-│   ├── main.py                # FastAPI web server (/predict, /health, /classes)
-│   ├── styles.py              # Custom light-theme CSS and badge helpers
+│   ├── app.py                         # Streamlit entrypoint with 5-page top navigation
+│   ├── main.py                        # FastAPI server (/, /health, /predict, /classes)
+│   ├── styles.py                      # Light-theme CSS, cards, marquee, and risk badges
 │   ├── assets/
-│   │   ├── marquee/           # Dermoscopic thumbnails for the Home page marquee
-│   │   └── sample_images/     # Bundled sample dermoscopic images
+│   │   ├── marquee/                   # 16 lesion thumbnails for the Home page gallery
+│   │   └── sample_images/             # 3 sample images (sample_1.jpg .. sample_3.jpg)
 │   └── pages/
-│       ├── home.py            # Overview and disease table
-│       ├── try_it.py          # Interactive upload/sample inference UI
-│       ├── how_it_works.py    # Model, Grad-CAM, and safety-net explanation
-│       ├── performance.py     # Metrics and limitations
-│       └── about.py           # Tech stack, dataset, and repo link
-├── docs/                      # Training curves, confusion matrix, Grad-CAM, comparison JSON
-├── models/                    # Saved model weights (best_model.pth)
-├── notebooks/                 # Kaggle EDA, SVM baseline, and EfficientNet-B3 training notebooks
+│       ├── home.py                    # Hero, marquee, stats strip, steps, and footer
+│       ├── try_it.py                  # Sample cards, image upload, Altair chart, Grad-CAM
+│       ├── how_it_works.py            # Plain-language overview of model, Grad-CAM, safety net
+│       ├── performance.py             # Test metrics and known limits
+│       └── about.py                   # Tech stack, HAM10000 credit, and disclaimer
+├── docs/                              # Saved evaluation charts and model_comparison.json
+├── models/
+│   └── best_model.pth                 # Trained 300x300 EfficientNet-B3 weights
+├── notebooks/
+│   ├── 01-data-exploration.ipynb      # Dataset exploration (EDA)
+│   ├── 02-svm-baseline.ipynb          # Classical SVM baseline
+│   └── 03-efficientnet-training.ipynb # EfficientNet-B3 training and test-set evaluation
 ├── src/
-│   ├── __init__.py            # Package initialization and exports
-│   ├── dataset.py             # PyTorch dataset, 300x300 transforms, and dataloaders
-│   ├── evaluate.py            # Evaluation metrics and charts
-│   ├── explain.py             # Plain-language clinical explanation generator
-│   ├── gradcam.py             # Grad-CAM heatmap generator
-│   ├── model.py               # EfficientNet-B3 model definition and loader
-│   ├── severity.py            # Severity risk grading rules and melanoma safety net
-│   └── train.py               # Model training loop with regularization & early stopping
+│   ├── __init__.py                    # Package exports
+│   ├── dataset.py                     # Dataset class, 300x300 transforms, and splits
+│   ├── evaluate.py                    # Metrics and chart helpers
+│   ├── explain.py                     # Plain-language explanation generator
+│   ├── gradcam.py                     # Grad-CAM heatmap generator
+│   ├── model.py                       # EfficientNet-B3 model loader
+│   ├── severity.py                    # Risk tier rules and melanoma safety net
+│   └── train.py                       # Training loop with regularization and early stopping
 ├── tests/
-│   └── test_severity.py       # Severity grading unit tests
-├── config.py                  # Central configuration file
-├── requirements.txt           # Python packages list
-├── start_app.bat              # Windows one-click launcher for API + Streamlit UI
-└── README.md                  # Project guide
+│   └── test_severity.py               # 17 unit tests for severity grading rules
+├── config.py                          # Central paths, thresholds, and model settings
+├── requirements.txt                   # Python dependencies
+├── start_app.bat                      # Windows one-click launcher for API and UI
+└── README.md                          # Project guide
 ```
 
 ---
 
-## Getting Started
+## Setup & Installation
 
 ### 1. Clone the Repository
 ```bash
@@ -93,12 +132,17 @@ git clone https://github.com/Ishikakaur8072005/dermoscopic-lesion-classification
 cd dermoscopic-lesion-classification
 ```
 
-### 2. Create and Activate Virtual Environment
+### 2. Create and Activate a Virtual Environment
 ```bash
 python -m venv venv
-# On Windows PowerShell:
+
+# Windows PowerShell:
 .\venv\Scripts\Activate.ps1
-# On Linux / Mac:
+
+# Windows Command Prompt:
+venv\Scripts\activate
+
+# Linux / macOS:
 source venv/bin/activate
 ```
 
@@ -109,9 +153,9 @@ pip install -r requirements.txt
 
 ---
 
-## Running Tests & Verification
+## Running Tests
 
-To run unit tests and confirm severity grading rules work properly:
+Run the 17 unit tests for the severity safety-net rules:
 ```bash
 python -m pytest tests/test_severity.py -v
 ```
@@ -121,35 +165,46 @@ python -m pytest tests/test_severity.py -v
 ## How to Run the Application
 
 ### Option 1: One-Click Launch (Windows)
-Double-click `start_app.bat` in the repository root (or run `start_app.bat` from Command Prompt). It opens two Command Prompt windows, activates `venv`, and starts both the FastAPI model server and the Streamlit web UI.
+Double-click `start_app.bat` in the project root (or run `start_app.bat` in Command Prompt). It opens two Command Prompt windows, activates `venv`, and starts both the FastAPI model server and the Streamlit web UI.
 
 ### Option 2: Manual Start (Two Terminals)
-Activate your virtual environment in two separate terminals from the repository root:
+Activate `venv` in two separate terminals from the project root:
 
-1. **Terminal 1 — FastAPI Model Server**:
+1. **Terminal 1 — Start the FastAPI model server**:
 ```bash
 uvicorn app.main:app --reload
 ```
-- API Documentation (Swagger UI): Open `http://localhost:8000/docs` in your browser.
+- Runs on `http://localhost:8000` (interactive API docs at `http://localhost:8000/docs`).
 
-2. **Terminal 2 — Streamlit Web UI**:
+2. **Terminal 2 — Start the Streamlit web UI**:
 ```bash
 streamlit run app/app.py
 ```
 - Open `http://localhost:8501` in your browser.
-- Choose a bundled sample or upload a skin image (JPG/PNG) to view the prediction, confidence, 7-class probability chart, risk tier, clinical explanation, and attention heatmap.
+- Optional: set `API_URL` if the FastAPI server runs on a different host or port (defaults to `http://localhost:8000`).
+- On the **Try It** page, pick one of the 3 sample images or upload a JPG/PNG photo to see the predicted condition, confidence bar, risk tier, written summary, 7-class probability chart, and attention heatmap.
 
 ---
 
-## Known Limitations / Future Work
+## API Endpoints
 
-- **Dataset size and class imbalance**: HAM10000 (10,015 images total) is relatively small and heavily imbalanced (`nv` has 6,705 images vs. 115 for `df` and 142 for `vasc`).
-- **Small rare-class test sets**: In the 1,503-image test split, Dermatofibroma (`df`) has only 17 images and Vascular Lesions (`vasc`) has 22, so per-class metrics for rare categories have high variance.
-- **Safety-net over-flagging trade-off**: The safety net deliberately over-flags — 53.5% of all test images (804 of 1,503) are flagged HIGH RISK, including many non-melanoma lesions, which is an intentional trade-off because missing a melanoma is far more costly than sending a harmless lesion to a specialist.
-- **Planned future work**: Combine HAM10000 with larger public dermoscopy datasets such as **ISIC 2019/2020** to improve generalization and rare-class evaluation.
+- `GET /` — Basic service info
+- `GET /health` — Health check (`status`, `model`, `device`, `classes`)
+- `GET /classes` — Supported 7 disease codes and full names
+- `POST /predict` — Accepts a JPG or PNG file and returns predicted class, confidence (`%`), severity tier/message, 7-class probabilities, written explanation, and base64 Grad-CAM overlay
 
 ---
 
-## Medical Disclaimer
+## Known Limitations & Future Work
 
-This project is created for **research and educational purposes only**. It is not a medical device and should not replace professional clinical diagnosis by a qualified dermatologist.
+- **Small and uneven dataset**: HAM10000 has `10,015` images total and is heavily unbalanced (`6,705` images for `nv` vs. `115` for `df` and `142` for `vasc`).
+- **Small rare-class test sets**: Out of `1,503` test images, Dermatofibroma (`df`) has only `17` images and Vascular Lesions (`vasc`) has `22`, so per-class scores on rare types are less reliable.
+- **Intentional over-flagging trade-off**: The safety net flags **53.5%** of all test images (`804 of 1,503`) as **HIGH RISK**, including many non-melanoma lesions. This is deliberate because missing a melanoma is far costlier than referring a harmless lesion to a specialist.
+- **Future work**: Combine HAM10000 with larger public dermoscopy datasets such as **ISIC 2019 / 2020** to improve generalization and rare-class testing.
+
+---
+
+## Credits & Disclaimer
+
+- **Dataset**: Images from the **HAM10000** dataset (Tschandl et al., CC BY-NC 4.0).
+- **Disclaimer**: Created for educational and research purposes only. It is not clinically validated, is not a medical device, and must not replace evaluation or diagnosis by a qualified dermatologist.
