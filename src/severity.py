@@ -45,7 +45,7 @@ def get_severity_grade(pred_class: str, confidence: float, class_probs: dict = N
     """
 
     full_name = CLASS_FULL_NAMES.get(pred_class, pred_class.upper())
-    confidence_pct = f"{confidence * 100:.1f}%"
+    confidence_pct = f"{confidence * 100:.2f}%"
 
     # Safety net — melanoma probability watch, independent of top-1 pick
     if class_probs is not None and pred_class != 'mel':
@@ -54,7 +54,7 @@ def get_severity_grade(pred_class: str, confidence: float, class_probs: dict = N
             return (
                 "HIGH RISK",
                 f"Predicted {full_name} ({confidence_pct}), but melanoma probability "
-                f"was also notable ({mel_prob*100:.1f}%) — specialist review recommended "
+                f"was also notable ({mel_prob*100:.2f}%) — specialist review recommended "
                 f"to rule out melanoma.",
                 "#e74c3c"  # red
             )

@@ -13,7 +13,7 @@ DermoLens AI is an explainable AI system designed to classify dermoscopic skin l
   - **MODERATE RISK** (Basal Cell Carcinoma, Actinic Keratosis) -> Dermatologist consultation advised.
   - **LOW RISK** (Melanocytic Nevi, Benign Keratosis, Dermatofibroma, Vascular Lesions with sufficient confidence) -> Routine monitoring.
 - **FastAPI REST Backend**: Serves predictions, Grad-CAM overlays, severity tiers, and explanations over HTTP.
-- **Multi-Page Streamlit Web UI**: Dark-themed interface with a Home overview, interactive Try It page (upload or bundled samples), How It Works, Performance, and About pages.
+- **Multi-Page Streamlit Web UI**: Light-themed SaaS interface with a Home overview and lesion marquee, interactive Try It page (samples or upload), How It Works, Performance, and About pages.
 
 ---
 
@@ -49,12 +49,13 @@ Evaluated on a stratified 70/15/15 split (`7,010` train / `1,502` val / `1,503` 
 ```text
 dermoscopic-lesion-classification/
 ├── .streamlit/
-│   └── config.toml            # Streamlit dark theme configuration
+│   └── config.toml            # Streamlit light theme configuration
 ├── app/
 │   ├── app.py                 # Multi-page Streamlit entrypoint
 │   ├── main.py                # FastAPI web server (/predict, /health, /classes)
-│   ├── styles.py              # Custom dark-theme CSS and badge helpers
+│   ├── styles.py              # Custom light-theme CSS and badge helpers
 │   ├── assets/
+│   │   ├── marquee/           # Dermoscopic thumbnails for the Home page marquee
 │   │   └── sample_images/     # Bundled sample dermoscopic images
 │   └── pages/
 │       ├── home.py            # Overview and disease table
@@ -78,6 +79,7 @@ dermoscopic-lesion-classification/
 │   └── test_severity.py       # Severity grading unit tests
 ├── config.py                  # Central configuration file
 ├── requirements.txt           # Python packages list
+├── start_app.bat              # Windows one-click launcher for API + Streamlit UI
 └── README.md                  # Project guide
 ```
 
@@ -118,20 +120,24 @@ python -m pytest tests/test_severity.py -v
 
 ## How to Run the Application
 
-### Step 1: Start the FastAPI Backend Server
-In your terminal, run:
+### Option 1: One-Click Launch (Windows)
+Double-click `start_app.bat` in the repository root (or run `start_app.bat` from Command Prompt). It opens two Command Prompt windows, activates `venv`, and starts both the FastAPI model server and the Streamlit web UI.
+
+### Option 2: Manual Start (Two Terminals)
+Activate your virtual environment in two separate terminals from the repository root:
+
+1. **Terminal 1 — FastAPI Model Server**:
 ```bash
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload
 ```
 - API Documentation (Swagger UI): Open `http://localhost:8000/docs` in your browser.
 
-### Step 2: Start the Streamlit Web UI
-Open a **new terminal tab** and run:
+2. **Terminal 2 — Streamlit Web UI**:
 ```bash
 streamlit run app/app.py
 ```
 - Open `http://localhost:8501` in your browser.
-- Upload a skin image (JPG/PNG) or choose a bundled sample to view the prediction, confidence, 7-class probabilities, risk tier, clinical explanation, and Grad-CAM heatmap.
+- Choose a bundled sample or upload a skin image (JPG/PNG) to view the prediction, confidence, 7-class probability chart, risk tier, clinical explanation, and attention heatmap.
 
 ---
 

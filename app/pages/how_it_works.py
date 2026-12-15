@@ -8,53 +8,57 @@ from styles import inject_custom_css
 
 inject_custom_css()
 
-st.title("How It Works")
-st.markdown("A look under the hood at the three pieces that make up this system.")
-st.divider()
+st.html(
+    """
+<div class="page-header">
+    <span class="eyebrow">Architecture</span>
+    <h1>How DermoLens AI Works</h1>
+    <p>Three coordinated layers turn a dermoscopic photo into a risk-graded screening summary with visual proof.</p>
+</div>
+"""
+)
 
-st.subheader("1. Classification — EfficientNet-B3")
-st.markdown("""
-The core model is **EfficientNet-B3**, pretrained on ImageNet and fine-tuned
-on the HAM10000 dermoscopic image dataset. It was trained with a differential
-learning rate — the pretrained backbone updates slowly (it already knows
-general image features), while the new classification head learns faster
-since it starts from scratch.
+with st.container(border=True):
+    st.html('<div class="step-num">1</div>')
+    st.subheader("Classification — EfficientNet-B3")
+    st.markdown(
+        "The core classifier is **EfficientNet-B3**, pretrained on ImageNet and "
+        "fine-tuned on 300x300 dermoscopic images from HAM10000. The backbone updates "
+        "slowly to preserve general visual features while the classification head learns "
+        "quickly from scratch.\n\n"
+        "To generalize rather than memorize, training combines weight decay, label "
+        "smoothing, gradient clipping, and early stopping on validation loss."
+    )
 
-To keep it from memorizing the training set instead of generalizing,
-training uses weight decay, label smoothing, gradient clipping, and early
-stopping based on validation loss.
-""")
+st.html('<div style="height: 0.75rem;"></div>')
 
-st.divider()
+with st.container(border=True):
+    st.html('<div class="step-num">2</div>')
+    st.subheader("Visual Proof — Grad-CAM")
+    st.markdown(
+        "Grad-CAM (Gradient-weighted Class Activation Mapping) reveals which image "
+        "regions pushed the model toward its top score.\n\n"
+        "Using gradients from the final convolutional layer, it builds a transparent "
+        "heatmap over the original photo: **red/yellow** marks high-attention areas and "
+        "**blue/dark** marks low-attention areas. If the highlighted region misses the "
+        "lesion itself, treat the score with extra caution."
+    )
 
-st.subheader("2. Explainability — Grad-CAM")
-st.markdown("""
-Grad-CAM (Gradient-weighted Class Activation Mapping) answers the question:
-*"Which pixels made the model reach this conclusion?"*
+st.html('<div style="height: 0.75rem;"></div>')
 
-It works by looking at the gradients flowing into the model's final
-convolutional layer for the predicted class, and uses them to build a
-heatmap over the original image. Areas the model relied on most appear in
-red/yellow; areas it mostly ignored appear in blue/dark. This turns the
-model from a black box into something a clinician can sanity-check —
-if the heatmap lights up on a lesion border, that's reassuring; if it
-lights up on a random patch of skin, that's a red flag about the prediction.
-""")
+with st.container(border=True):
+    st.html('<div class="step-num">3</div>')
+    st.subheader("Safety Net — Severity Grading")
+    st.markdown(
+        "A screening aid cannot rely on a raw top-1 pick alone. Two independent "
+        "guardrails run on top of the model's 7-class probabilities:\n\n"
+        "- **Low confidence guardrail (`< 0.35`):** Uncertain predictions are "
+        "automatically escalated to **HIGH RISK** regardless of the top class.\n"
+        "- **Melanoma watch rule (`>= 0.30`):** Even when another lesion wins top-1, "
+        "if background melanoma probability reaches 0.30 or higher, the scan is "
+        "flagged **HIGH RISK** so a specialist can rule melanoma out."
+    )
 
-st.divider()
-
-st.subheader("3. Safety Net — Severity Grading")
-st.markdown("""
-A raw classification isn't enough for a medical screening tool — a
-confident-sounding percentage can still be wrong. The severity layer adds
-two independent safety checks on top of the raw prediction:
-
-- **Low overall confidence** (below a set threshold) automatically triggers
-  a HIGH RISK flag, regardless of which class was predicted — an uncertain
-  model should always defer to a human.
-- **Melanoma probability watch** — even when melanoma isn't the model's
-  top guess, if its probability is still meaningfully high in the background,
-  the system flags HIGH RISK anyway. This catches the most dangerous failure
-  mode: the model being confidently wrong about something else while still
-  having picked up on real melanoma signal.
-""")
+st.html(
+    '<div class="screening-note">DermoLens AI is a screening aid built for education and research. It is not a diagnostic tool and does not replace a dermatologist.</div>'
+)
